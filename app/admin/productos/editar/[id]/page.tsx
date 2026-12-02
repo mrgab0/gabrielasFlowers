@@ -7,7 +7,9 @@ import { ArrowLeft, Package, Tag, DollarSign, Image as ImageIcon, Flower2, Save 
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { FeatureListBuilder } from "@/components/admin/FeatureListBuilder";
 import { AdminAddonManager } from "@/components/admin/AdminAddonManager";
+import { AdminVariantManager } from "@/components/admin/AdminVariantManager";
 import { ProductNameSkuInputs } from "@/components/admin/ProductNameSkuInputs";
+import { ProductFloralConfigurator } from "@/components/admin/ProductFloralConfigurator";
 import mongoose from "mongoose";
 
 export default async function EditarProductoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,8 +30,9 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
     );
   }
 
-  const product = (await Product.findById(resolvedParams.id).populate('addons').lean()) as IProduct | null;
+  const product = (await Product.findById(resolvedParams.id).populate('addons').populate('variants').lean()) as IProduct | null;
   const allAddons = await Addon.find({ isActive: true }).lean();
+  const allProducts = await Product.find({ isActive: true, _id: { $ne: resolvedParams.id } }).select('_id name price').lean();
 
   if (!product) {
     return (
@@ -44,6 +47,7 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
   }
 
   const selectedAddonIds = product.addons ? product.addons.map((a: any) => a._id ? a._id.toString() : a.toString()) : [];
+  const selectedVariantIds = product.variants ? product.variants.map((v: any) => v._id ? v._id.toString() : v.toString()) : [];
 
   // Sanitización pura de características para evitar transmisión de Mongoose ObjectIds a Client Components
   const plainFeatures = product.features 
@@ -118,15 +122,15 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
           </div>
         </div>
 
-        {/* SECCIÓN 2: Precio e Inventario */}
+        {/* SECCIÓN 2: Precios, Modificadores e Inventario */}
         <div className="bg-white dark:bg-[#12131A] p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 flex items-center gap-2 border-b pb-3 border-gray-100 dark:border-gray-800">
-            <DollarSign size={18} className="text-[#FF97A4]" /> Precio y Disponibilidad
+            <DollarSign size={18} className="text-[#FF97A4]" /> Precios, Modificadores e Inventario
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">Precio ($ USD) *</label>
+              <label className="text-xs font-bold text-gray-700 dark:text-gray-300">Precio Base ($ USD) *</label>
               <div className="relative">
                 <span className="absolute left-3.5 top-3 text-gray-400 font-bold">$</span>
                 <input
@@ -139,6 +143,26 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
                   required
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">
+                <Flower2 size={13} className="text-[#FF97A4]" /> Rosa Adicional ($ USD / c.u.)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-3 text-gray-400 font-bold">$</span>
+                <input
+                  name="pricePerExtraRose"
+                  type="number"
+                  step="0.01"
+                  defaultValue={product.pricePerExtraRose !== undefined ? product.pricePerExtraRose : 3.50}
+                  placeholder="3.50"
+                  className="p-3 pl-8 border rounded-xl w-full focus:outline-none focus:ring-2 focus:ring-[#FF97A4] font-bold text-gray-800 dark:bg-gray-900 dark:text-white"
+                />
+              </div>
+              <span className="text-[10px] text-gray-400">
+                Modificador cobrado por cada rosa extra (+25, +50, +75).
+              </span>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -198,6 +222,18 @@ export default async function EditarProductoPage({ params }: { params: Promise<{
 
           {/* Constructor de Viñetas / Puntos Clave Sanitizados */}
           <FeatureListBuilder initialFeatures={plainFeatures} />
+        </div>
+
+        {/* SECCIÓN 5: Configurador Floral (Colores, Tiers de Rosas) */}
+        <ProductFloralConfigurator
+          initialColors={Array.isArray(product.availableColors) ? JSON.parse(JSON.stringify(product.availableColors)) : []}
+          initialStemTiers={Array.isArray(product.stemTiers) ? JSON.parse(JSON.stringify(product.stemTiers)) : []}
+          initialPricePerExtraRose={product.pricePerExtraRose || 0}
+        />
+
+        {/* Admin Variant Manager */}
+        <div className="bg-white dark:bg-[#12131A] p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+          <AdminVariantManager variants={JSON.parse(JSON.stringify(allProducts))} selectedIds={selectedVariantIds} />
         </div>
 
         {/* Admin Addon Manager sin event handlers en props de RSC */}

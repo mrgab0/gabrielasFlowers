@@ -24,6 +24,25 @@ export async function createProduct(formData: FormData) {
     const badge = formData.get("badge") as string || "";
     const addonsRaw = formData.getAll("addons") as string[];
     const addons = addonsRaw.filter((a) => a && typeof a === 'string' && a.trim() !== "");
+    const variantsRaw = formData.getAll("variants") as string[];
+    const variants = variantsRaw.filter((v) => v && typeof v === 'string' && v.trim() !== "");
+
+    // Configurador Floral (Colores y Volúmenes de Rosas)
+    const availableColorsRaw = (formData.get("availableColors") as string) || "";
+    const availableColors = availableColorsRaw
+      .split(",")
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0)
+      .map((c) => (c.toLowerCase() === "sweet beat" ? "Be Sweet" : c));
+    const stemTiersJson = (formData.get("stemTiers") as string) || "";
+    let stemTiers: any[] = [];
+    if (stemTiersJson) {
+      try {
+        stemTiers = JSON.parse(stemTiersJson);
+      } catch (e) {}
+    }
+    const parsedExtraRosePrice = parseFloat((formData.get("pricePerExtraRose") as string) || "3.50");
+    const pricePerExtraRose = parsedExtraRosePrice >= 3.50 ? parsedExtraRosePrice : 3.50;
 
     // Procesar características
     const featureLabels = formData.getAll("featureLabels") as string[];
@@ -51,7 +70,11 @@ export async function createProduct(formData: FormData) {
       bouquetType,
       badge,
       addons,
+      variants,
       features,
+      availableColors,
+      stemTiers,
+      pricePerExtraRose,
       slug,
       isActive: true,
     });
@@ -108,7 +131,7 @@ export async function createBulkProducts(
         name,
         price: typeof item.price === 'number' && !isNaN(item.price) ? item.price : 0,
         category: item.category?.trim() || "General",
-        description: item.description?.trim() || `Hermoso arreglo de ${name} elaborado con flores frescas de la más alta calidad en Gabriela's Flowers.`,
+        description: item.description?.trim() || `Hermoso arreglo de ${name} elaborado con flores frescas de la más alta calidad en Bonbon Flowers.`,
         images: item.images && item.images.length > 0 ? item.images : ["https://images.unsplash.com/photo-1563241527-3004b7be0ffd?w=800"],
         stock: typeof item.stock === 'number' && !isNaN(item.stock) ? item.stock : 10,
         sku,
@@ -227,6 +250,25 @@ export async function updateProduct(id: string, formData: FormData) {
     const badge = formData.get("badge") as string || "";
     const addonsRaw = formData.getAll("addons") as string[];
     const addons = addonsRaw.filter((a) => a && typeof a === 'string' && a.trim() !== "");
+    const variantsRaw = formData.getAll("variants") as string[];
+    const variants = variantsRaw.filter((v) => v && typeof v === 'string' && v.trim() !== "");
+
+    // Configurador Floral (Colores y Volúmenes de Rosas)
+    const availableColorsRaw = (formData.get("availableColors") as string) || "";
+    const availableColors = availableColorsRaw
+      .split(",")
+      .map((c) => c.trim())
+      .filter((c) => c.length > 0)
+      .map((c) => (c.toLowerCase() === "sweet beat" ? "Be Sweet" : c));
+    const stemTiersJson = (formData.get("stemTiers") as string) || "";
+    let stemTiers: any[] = [];
+    if (stemTiersJson) {
+      try {
+        stemTiers = JSON.parse(stemTiersJson);
+      } catch (e) {}
+    }
+    const parsedExtraRosePrice = parseFloat((formData.get("pricePerExtraRose") as string) || "3.50");
+    const pricePerExtraRose = parsedExtraRosePrice >= 3.50 ? parsedExtraRosePrice : 3.50;
 
     // Procesar características
     const featureLabels = formData.getAll("featureLabels") as string[];
@@ -256,7 +298,11 @@ export async function updateProduct(id: string, formData: FormData) {
         bouquetType,
         badge,
         addons,
+        variants,
         features,
+        availableColors,
+        stemTiers,
+        pricePerExtraRose,
         slug,
       },
       { new: true }
@@ -307,12 +353,32 @@ export async function toggleProductStatus(id: string, isActive: boolean) {
 export async function deleteProduct(id: string) {
   try {
     await dbConnect();
-    await Product.findByIdAndDelete(id);
+    await Product.findByIdAndUpdate(id, {
+      isDeleted: true,
+      deletedAt: new Date(),
+      isActive: false,
+    });
     revalidatePath("/", "layout");
     revalidatePath("/admin/productos");
+    revalidatePath("/admin/papelera");
     return { success: true };
   } catch (error) {
     console.error("Error al eliminar producto:", error);
     return { success: false, error: "No se pudo eliminar el producto" };
   }
 }
+
+export async function getAdminProductsList() {
+  try {
+    await dbConnect();
+    const products = await Product.find({ isDeleted: { $ne: true }, isActive: { $ne: false } })
+      .select("_id name price images category slug badge createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+    return { success: true, products: JSON.parse(JSON.stringify(products)) };
+  } catch (error) {
+    console.error("Error al cargar lista de productos para administración:", error);
+    return { success: false, products: [] };
+  }
+}
+

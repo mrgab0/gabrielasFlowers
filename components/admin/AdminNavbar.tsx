@@ -60,6 +60,18 @@ const NAV_ITEMS = [
     badgeColor: "bg-purple-100 dark:bg-purple-950/80 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-800/80 hover:bg-purple-200"
   },
   {
+    href: "/admin/QR",
+    label: "QR Dinámicos",
+    icon: "📱",
+    badgeColor: "bg-pink-100 dark:bg-pink-950/80 text-pink-950 dark:text-pink-200 border-pink-300 dark:border-pink-800/80 hover:bg-pink-200"
+  },
+  {
+    href: "/admin/papelera",
+    label: "Papelera",
+    icon: "🗑️",
+    badgeColor: "bg-red-100 dark:bg-red-950/80 text-red-950 dark:text-red-200 border-red-300 dark:border-red-800/80 hover:bg-red-200"
+  },
+  {
     href: "/admin/pagos",
     label: "Cuentas",
     icon: "💳",

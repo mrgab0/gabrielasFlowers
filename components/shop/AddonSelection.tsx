@@ -1,8 +1,20 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
-import { IAddon } from "@/lib/models/Addon";
-import { Sparkles, Check, MessageSquare, ChevronDown, ChevronUp, Gift, Heart, Palette, Feather, Edit3 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import type { IAddon } from "@/lib/models/Addon";
+import { normalizeAddon, ADDON_CATEGORIES_ORDER } from "@/lib/utils/addonCategories";
+import {
+  Sparkles,
+  Check,
+  MessageSquare,
+  Gift,
+  Heart,
+  Palette,
+  Feather,
+  Crown,
+  Plus,
+} from "lucide-react";
 
 export interface SelectedAddonState {
   addonId: string;
@@ -13,42 +25,95 @@ export interface SelectedAddonState {
 }
 
 interface AddonSelectionProps {
-  addons: IAddon[];
+  addons: any[];
   onSelectionChange: (selectedAddons: SelectedAddonState[]) => void;
 }
 
 const categoryIcons: Record<string, any> = {
+  "Globos con Helio": Sparkles,
   "Chocolates & Dulces": Gift,
-  "Peluches & Globos": Heart,
-  "Personalización & Tarjetas": MessageSquare,
-  "Decoración & Lazos": Feather,
-  "Colores & Papeles": Palette,
+  "Peluches": Heart,
+  "Coronas & Joyería": Crown,
+  "Personalización & Lazos": MessageSquare,
+  "Otros Adicionales": Plus,
 };
 
+function getAddonId(addon: any): string {
+  if (!addon) return "";
+  if (addon._id) return addon._id.toString();
+  if (addon.id) return String(addon.id);
+  return "";
+}
+
+function translateAddonCategory(cat: string, isEs: boolean): string {
+  if (isEs || !cat) return cat;
+  switch (cat.trim()) {
+    case "Globos con Helio":
+      return "Helium Balloons";
+    case "Chocolates & Dulces":
+      return "Chocolates & Sweets";
+    case "Peluches":
+      return "Teddy Bears & Plushies";
+    case "Coronas & Joyería":
+      return "Crowns & Jewelry";
+    case "Personalización & Lazos":
+      return "Custom Ribbons & Cards";
+    case "Otros Adicionales":
+      return "Other Addons";
+    default:
+      return cat;
+  }
+}
+
 export const AddonSelection = React.memo(({ addons, onSelectionChange }: AddonSelectionProps) => {
+  const pathname = usePathname();
+  const isSpanish = pathname?.startsWith("/es");
   const [selected, setSelected] = useState<SelectedAddonState[]>([]);
-  
-  // Agrupar adicionales por categoría interna (memoizado)
-  const groupedAddons = useMemo(() => {
-    return addons.reduce((acc, addon) => {
-      const category = addon.category || "Otros Complementos";
-      if (!acc[category]) acc[category] = [];
-      acc[category].push(addon);
-      return acc;
-    }, {} as Record<string, IAddon[]>);
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+
+  // Normalizar los adicionales para garantizar que Ferrero, Peluches y Globos estén en su categoría exacta
+  const normalizedAddons = useMemo(() => {
+    return (addons || []).filter(Boolean).map((a) => normalizeAddon(a));
   }, [addons]);
 
-  // Pestañas / Acordeones abiertos (por defecto abrimos el primero)
-  const [openCategories, setOpenCategories] = useState<string[]>(() => Object.keys(groupedAddons).slice(0, 1));
+  // Extraer categorías únicas ordenadas de forma lógica y premium
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    normalizedAddons.forEach((a) => {
+      if (a.category) set.add(a.category.trim());
+    });
 
-  const toggleCategoryAccordion = useCallback((cat: string) => {
-    setOpenCategories((prev) => 
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  }, []);
+    const list = Array.from(set);
+    return list.sort((a, b) => {
+      const idxA = (ADDON_CATEGORIES_ORDER as readonly string[]).indexOf(a);
+      const idxB = (ADDON_CATEGORIES_ORDER as readonly string[]).indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [normalizedAddons]);
 
-  const toggleCheckbox = useCallback((addon: IAddon) => {
-    const addonIdStr = addon._id.toString();
+  // Agrupación de adicionales por categoría para vista organizada
+  const groupedCategories = useMemo(() => {
+    return categories
+      .map((cat) => ({
+        category: cat,
+        items: normalizedAddons.filter((a) => a.category?.trim().toLowerCase() === cat.toLowerCase()),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [normalizedAddons, categories]);
+
+  // Filtrado por categoría activa cuando no es "all"
+  const filteredAddons = useMemo(() => {
+    if (activeCategory === "all") return normalizedAddons;
+    return normalizedAddons.filter((a) => a.category?.trim().toLowerCase() === activeCategory.toLowerCase());
+  }, [normalizedAddons, activeCategory]);
+
+  const toggleAddon = useCallback((addon: any) => {
+    const addonIdStr = getAddonId(addon);
+    if (!addonIdStr) return;
+
     setSelected((prev) => {
       const exists = prev.find((s) => s.addonId === addonIdStr);
       const nextSelection = exists
@@ -67,8 +132,10 @@ export const AddonSelection = React.memo(({ addons, onSelectionChange }: AddonSe
     onSelectionChange(nextSelection);
   };
 
-  const handleSelectOption = (addon: IAddon, val: string) => {
-    const addonIdStr = addon._id.toString();
+  const handleSelectOption = (addon: any, val: string) => {
+    const addonIdStr = getAddonId(addon);
+    if (!addonIdStr) return;
+
     const existing = selected.find((s) => s.addonId === addonIdStr);
     const filtered = selected.filter((s) => s.addonId !== addonIdStr);
     const nextSelection = val 
@@ -79,212 +146,195 @@ export const AddonSelection = React.memo(({ addons, onSelectionChange }: AddonSe
     onSelectionChange(nextSelection);
   };
 
-  const handleTextInput = (addon: IAddon, text: string) => {
-    const addonIdStr = addon._id.toString();
-    const filtered = selected.filter((s) => s.addonId !== addonIdStr);
-    const nextSelection = text.trim() 
-      ? [...filtered, { addonId: addonIdStr, name: `${addon.name}`, value: text, customText: text, price: addon.price }] 
-      : filtered;
-    
-    setSelected(nextSelection);
-    onSelectionChange(nextSelection);
+  const optimizeImageUrl = (url?: string) => {
+    if (!url) return "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&q=80&w=400";
+    if (url.includes("ik.imagekit.io") && !url.includes("tr=")) {
+      return `${url}?tr=w-300,q-80,f-auto`;
+    }
+    return url;
+  };
+
+  const renderAddonCard = (addon: any) => {
+    const addonIdStr = getAddonId(addon);
+    const selectedObj = selected.find((s) => s.addonId === addonIdStr);
+    const isSelected = !!selectedObj;
+
+    return (
+      <div
+        key={addonIdStr || addon.name}
+        onClick={() => {
+          if (addon.type !== "select" && addon.type !== "text") {
+            toggleAddon(addon);
+          }
+        }}
+        className={`relative bg-white dark:bg-[#141A16] rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer group shadow-xs ${
+          isSelected
+            ? "border-[#163422] dark:border-[#E6C98B] ring-2 ring-[#E6C98B]/40 shadow-md"
+            : "border-gray-200 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20"
+        }`}
+      >
+        {/* Foto del Adicional con Zoom Suave */}
+        <div className="relative aspect-square w-full bg-gray-50 dark:bg-gray-900/60 overflow-hidden">
+          <img
+            src={optimizeImageUrl(addon.image)}
+            alt={addon.name || "Adicional"}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+
+          {/* Badge de Selección / Check */}
+          <div className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+            isSelected ? "bg-[#163422] text-[#E6C98B] border border-[#E6C98B]/50 shadow-md scale-105" : "bg-white/80 dark:bg-black/60 text-gray-400 border border-gray-200 dark:border-white/20"
+          }`}>
+            {isSelected ? <Check size={14} strokeWidth={3} /> : <Plus size={14} />}
+          </div>
+
+          {/* Badge de Precio Flotante */}
+          <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-white/95 dark:bg-gray-900/90 text-stone-900 dark:text-stone-100 text-[10px] font-extrabold shadow-sm border border-black/5">
+            {addon.price > 0 ? `+$${Number(addon.price).toFixed(2)}` : (isSpanish ? "Incluido" : "Included")}
+          </div>
+        </div>
+
+        {/* Información y Explicación */}
+        <div className="p-3 space-y-1">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-[#FF97A4] block">
+            {translateAddonCategory(addon.category, !!isSpanish)}
+          </span>
+          <h4 className="font-bold text-xs text-gray-900 dark:text-white line-clamp-1 leading-snug">
+            {addon.name}
+          </h4>
+          {addon.description && (
+            <p className="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-2 leading-tight">
+              {addon.description}
+            </p>
+          )}
+
+          {/* Si es tipo select */}
+          {addon.type === "select" && addon.options && addon.options.length > 0 && (
+            <div className="pt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+              <span className="text-[10px] uppercase font-bold text-gray-400 block">{isSpanish ? "Opción:" : "Option:"}</span>
+              <div className="flex flex-wrap gap-1">
+                {addon.options.map((opt: string) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => handleSelectOption(addon, selectedObj?.value === opt ? "" : opt)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                      selectedObj?.value === opt
+                        ? "bg-[#163422] text-white border-[#163422]"
+                        : "bg-gray-50 dark:bg-[#1E2620] text-gray-600 dark:text-stone-300 border-gray-200 dark:border-white/10"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Si está seleccionado: campo opcional de personalización */}
+          {isSelected && (
+            <div className="pt-2 border-t border-gray-100 dark:border-gray-800 mt-2 space-y-1" onClick={(e) => e.stopPropagation()}>
+              <label className="text-[10px] font-bold text-[#FF97A4] flex items-center gap-1">
+                <MessageSquare size={11} />
+                <span>{isSpanish ? "Mensaje personalizado:" : "Custom message:"}</span>
+              </label>
+              <input
+                type="text"
+                value={selectedObj?.customText || ""}
+                onChange={(e) => handleCustomTextChange(addonIdStr, e.target.value)}
+                placeholder={isSpanish ? "Ej: Feliz Cumpleaños..." : "e.g. Happy Birthday..."}
+                className="w-full p-1.5 border border-pink-200 dark:border-white/20 rounded-lg text-[11px] dark:bg-[#0D110F] dark:text-white focus:outline-none focus:ring-1 focus:ring-[#FF97A4]"
+              />
+            </div>
+          )}
+
+          {/* Estado visual Stitch */}
+          <div className="pt-1 flex items-center justify-between text-[10px] font-semibold">
+            <span className={isSelected ? "text-emerald-600 dark:text-[#E6C98B] flex items-center gap-0.5" : "text-gray-400"}>
+              {isSelected ? (isSpanish ? "✓ Equipado" : "✓ Added") : (isSpanish ? "Click para equipar" : "Click to add")}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
-    <div className="space-y-3">
-      {Object.entries(groupedAddons).map(([category, items]) => {
-        const isOpen = openCategories.includes(category);
-        const IconComponent = categoryIcons[category] || Sparkles;
-
-        // Cuántos adicionales de esta categoría están seleccionados por el cliente
-        const categorySelectedCount = items.filter((item) =>
-          selected.some((s) => s.addonId === item._id.toString())
-        ).length;
-
-        return (
-          <div
-            key={category}
-            className="bg-white dark:bg-[#181922] rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden transition-all duration-300"
+    <div className="space-y-4">
+      {/* Pestañas de Categoría Estilo Stitch */}
+      {categories.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <button
+            type="button"
+            onClick={() => setActiveCategory("all")}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 border ${
+              activeCategory === "all"
+                ? "bg-[#163422] text-white border-[#163422] shadow-sm"
+                : "bg-white dark:bg-[#141A16] text-gray-700 dark:text-stone-300 border-gray-200 dark:border-white/10 hover:border-gray-400"
+            }`}
           >
-            {/* CABECERA DE CASCADA / ACORDEÓN DESPLEGABLE */}
-            <button
-              type="button"
-              onClick={() => toggleCategoryAccordion(category)}
-              className="w-full p-4 flex items-center justify-between hover:bg-gray-50/80 dark:hover:bg-gray-800/50 transition-colors text-left"
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl transition-colors ${categorySelectedCount > 0 ? "bg-[#FF97A4] text-white" : "bg-[#FF97A4]/10 text-[#FF97A4]"}`}>
-                  <IconComponent size={18} />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-[#1A1C1C] dark:text-white leading-none">{category}</h4>
-                  <span className="text-[11px] text-gray-400 font-medium block mt-1">
-                    {categorySelectedCount > 0 ? (
-                      <strong className="text-[#FF97A4]">{categorySelectedCount} seleccionado(s)</strong>
-                    ) : (
-                      `${items.length} opción(es) disponible(s)`
-                    )}
+            <Sparkles size={13} className={activeCategory === "all" ? "text-[#E6C98B]" : "text-gray-400"} />
+            <span>{isSpanish ? "Todos" : "All"} ({normalizedAddons.length})</span>
+          </button>
+
+          {categories.map((cat) => {
+            const IconComponent = categoryIcons[cat] || Sparkles;
+            const isCatActive = activeCategory.toLowerCase() === cat.toLowerCase();
+            const count = normalizedAddons.filter((a) => a.category?.trim().toLowerCase() === cat.toLowerCase()).length;
+
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActiveCategory(cat)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 border ${
+                  isCatActive
+                    ? "bg-[#163422] text-white border-[#163422] shadow-sm"
+                    : "bg-white dark:bg-[#141A16] text-gray-700 dark:text-stone-300 border-gray-200 dark:border-white/10 hover:border-gray-400"
+                }`}
+              >
+                <IconComponent size={13} className={isCatActive ? "text-[#E6C98B]" : "text-gray-400"} />
+                <span>{translateAddonCategory(cat, !!isSpanish)} ({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Grid de Tarjetas Visuales Concierge Organizadas por Categoría */}
+      {activeCategory === "all" ? (
+        <div className="space-y-6">
+          {groupedCategories.map(({ category, items }) => {
+            const HeaderIcon = categoryIcons[category] || Sparkles;
+
+            return (
+              <div key={category} className="space-y-2.5">
+                <div className="flex items-center justify-between pb-1 border-b border-gray-100 dark:border-gray-800">
+                  <div className="flex items-center gap-1.5">
+                    <HeaderIcon size={14} className="text-[#FF97A4]" />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-gray-800 dark:text-gray-200">
+                      {translateAddonCategory(category, !!isSpanish)}
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-bold text-gray-400">
+                    {items.length} {isSpanish ? (items.length === 1 ? "opción" : "opciones") : (items.length === 1 ? "option" : "options")}
                   </span>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                {categorySelectedCount > 0 && (
-                  <span className="bg-[#FF97A4] text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
-                    {categorySelectedCount}
-                  </span>
-                )}
-                <div className="p-1 text-gray-400">
-                  {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {items.map(renderAddonCard)}
                 </div>
               </div>
-            </button>
-
-            {/* CONTENIDO DESPLEGABLE DE CASCADA */}
-            {isOpen && (
-              <div className="p-4 pt-1 border-t border-gray-50 dark:border-gray-800 space-y-3 bg-gray-50/40 dark:bg-[#12131A] animate-in fade-in duration-300">
-                {items.map((addon) => {
-                  const addonIdStr = addon._id.toString();
-                  const selectedObj = selected.find((s) => s.addonId === addonIdStr);
-                  const isSelected = !!selectedObj;
-
-                  // 1. TIPO SELECCIÓN DE OPCIÓN (SWATCHES / DROPDOWN)
-                  if (addon.type === "select" && addon.options && addon.options.length > 0) {
-                    const currentSelectedVal = selectedObj?.value || "";
-
-                    return (
-                      <div key={addonIdStr} className="bg-white dark:bg-[#181922] p-3.5 rounded-xl border border-gray-100 dark:border-gray-800 space-y-2 shadow-sm">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-xs text-gray-800 dark:text-gray-200">{addon.name}</span>
-                          {addon.price > 0 && <span className="font-bold text-xs text-[#FF97A4]">+${addon.price.toFixed(2)}</span>}
-                        </div>
-
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {addon.options.map((opt) => (
-                            <button
-                              type="button"
-                              key={opt}
-                              onClick={() => handleSelectOption(addon, currentSelectedVal === opt ? "" : opt)}
-                              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border ${
-                                currentSelectedVal === opt
-                                  ? "bg-[#1A1C1C] dark:bg-pink-500 text-white border-[#1A1C1C] shadow-sm scale-105"
-                                  : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100"
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* Entrada opcional de dedicatoria/texto si está seleccionado */}
-                        {isSelected && (
-                          <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-                            <label className="flex items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-gray-400 mb-1">
-                              <Edit3 size={12} className="text-[#FF97A4]" />
-                              <span>Nota o Dedicatoria para este adicional (opcional):</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={selectedObj?.customText || ""}
-                              onChange={(e) => handleCustomTextChange(addonIdStr, e.target.value)}
-                              placeholder="Ej: Escribir Feliz Cumpleaños en la cinta..."
-                              className="w-full p-2 border border-pink-200 dark:border-gray-700 rounded-lg text-xs dark:bg-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF97A4]"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  // 2. TIPO MENSAJE DE TEXTO PERSONALIZADO (ej: Tarjeta de Dedicatoria)
-                  if (addon.type === "text") {
-                    const currentText = selectedObj?.value || "";
-
-                    return (
-                      <div key={addonIdStr} className="bg-white dark:bg-[#181922] p-3.5 rounded-xl border border-gray-100 dark:border-gray-800 space-y-2 shadow-sm">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-xs text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                            <MessageSquare size={14} className="text-[#FF97A4]" /> {addon.name}
-                          </span>
-                          {addon.price > 0 && <span className="font-bold text-xs text-[#FF97A4]">+${addon.price.toFixed(2)}</span>}
-                        </div>
-
-                        <textarea
-                          value={currentText}
-                          onChange={(e) => handleTextInput(addon, e.target.value)}
-                          placeholder="Escribe aquí tu mensaje especial de dedicatoria..."
-                          className="w-full p-2.5 border rounded-xl text-xs dark:bg-gray-900 dark:border-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF97A4] h-20"
-                        />
-                      </div>
-                    );
-                  }
-
-                  // 3. TIPO CHECKBOX / EXTRA CON FOTO IMAGEKIT (ej: Ferrero Rocher, Peluche, Globo)
-                  return (
-                    <div
-                      key={addonIdStr}
-                      className={`bg-white dark:bg-[#181922] p-3.5 rounded-xl border-2 transition-all shadow-sm ${
-                        isSelected ? "border-[#FF97A4] bg-pink-50/20 dark:bg-pink-950/20" : "border-gray-100 dark:border-gray-800 hover:border-gray-200"
-                      }`}
-                    >
-                      <div 
-                        onClick={() => toggleCheckbox(addon)}
-                        className="flex items-center justify-between cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-11 h-11 rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 overflow-hidden flex-shrink-0 flex items-center justify-center">
-                            {addon.image ? (
-                              <img src={addon.image} alt={addon.name} className="w-full h-full object-cover" />
-                            ) : (
-                              <Sparkles size={16} className="text-purple-400" />
-                            )}
-                          </div>
-
-                          <div>
-                            <span className="font-bold text-xs text-gray-800 dark:text-gray-200 block">{addon.name}</span>
-                            {addon.description && <span className="text-[10px] text-gray-400 block">{addon.description}</span>}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-extrabold text-xs text-[#FF97A4]">
-                            {addon.price > 0 ? `+$${addon.price.toFixed(2)}` : "Gratis"}
-                          </span>
-                          <div
-                            className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                              isSelected ? "bg-[#FF97A4] border-[#FF97A4] text-white" : "border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
-                            }`}
-                          >
-                            {isSelected && <Check size={12} strokeWidth={3} />}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Casilla de Dedicatoria/Mensaje para este Adicional al seleccionarlo */}
-                      {isSelected && (
-                        <div className="mt-3 pt-2.5 border-t border-pink-100 dark:border-pink-900/40 animate-in fade-in duration-200">
-                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1.5">
-                            <Edit3 size={12} className="text-[#FF97A4]" />
-                            <span>Mensaje o Dedicatoria para este adicional (opcional):</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={selectedObj?.customText || ""}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => handleCustomTextChange(addonIdStr, e.target.value)}
-                            placeholder="Ej: Para María, o imprimir 'Te Amo' en el globo/cinta..."
-                            className="w-full p-2.5 border border-pink-200 dark:border-gray-700 rounded-xl text-xs dark:bg-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF97A4]"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {filteredAddons.map(renderAddonCard)}
+        </div>
+      )}
     </div>
   );
 });
+
+AddonSelection.displayName = "AddonSelection";

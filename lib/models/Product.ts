@@ -6,6 +6,7 @@ export interface IProduct extends Document {
   slug: string;
   sku?: string;
   description: string;
+  description_en?: string;
   price: number;
   images: string[];
   stock: number;
@@ -14,15 +15,21 @@ export interface IProduct extends Document {
   dimensions?: string;
   careInstructions?: string;
   addons?: mongoose.Types.ObjectId[] | any[];
+  variants?: mongoose.Types.ObjectId[] | any[];
   badge?: string;
   isActive?: boolean;
   flowerCount?: number;
   bouquetType?: string;
   features?: any[];
+  availableColors?: string[];
+  stemTiers?: Array<{ label: string; stems: number; price: number }>;
+  pricePerExtraRose?: number;
   seo?: {
     title?: string;
     description?: string;
   };
+  isDeleted?: boolean;
+  deletedAt?: Date | null;
   createdAt?: Date;
 }
 
@@ -31,6 +38,7 @@ const ProductSchema: Schema = new Schema({
   slug: { type: String, required: true, unique: true },
   sku: { type: String, default: "" },
   description: { type: String, required: true },
+  description_en: { type: String, default: "" },
   price: { type: Number, required: true },
   images: [{ type: String }],
   stock: { type: Number, default: 0 },
@@ -39,10 +47,16 @@ const ProductSchema: Schema = new Schema({
   dimensions: { type: String, default: "" },
   careInstructions: { type: String, default: "" },
   addons: [{ type: Schema.Types.ObjectId, ref: 'Addon' }],
+  variants: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
   badge: { type: String, default: "" },
   isActive: { type: Boolean, default: true },
+  isDeleted: { type: Boolean, default: false, index: true },
+  deletedAt: { type: Date, default: null },
   flowerCount: { type: Number, default: 0 },
   bouquetType: { type: String, default: "" },
+  availableColors: [{ type: String }],
+  stemTiers: [{ label: String, stems: Number, price: Number }],
+  pricePerExtraRose: { type: Number, default: 3.50 },
   features: [{ label: String, value: String }],
   seo: {
     title: { type: String },
