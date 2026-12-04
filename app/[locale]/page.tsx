@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic';
 import { StickyNav } from "@/components/shop/StickyNav";
 import { FeaturedProductsSlider } from "@/components/shop/FeaturedProductsSlider";
 import { DoorDashStoreFeed } from "@/components/shop/DoorDash/DoorDashStoreFeed";
+import { HeroWithPromo } from "@/components/shop/HeroWithPromo";
 import dbConnect from "@/lib/db";
 import { Product } from "@/lib/models/Product";
 import { getSiteConfig } from "@/lib/actions/siteConfig";
@@ -194,6 +195,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
     <main className="min-h-screen bg-[#fff8f7] dark:bg-[#0B0C10] text-[#221a19] dark:text-gray-100 transition-colors duration-300 relative overflow-x-hidden">
       {/* Componente de Mariposas Animadas con Aleteo 3D */}
       <AnimatedButterflies />
+
+      {/* Modal Promocional Lightbox */}
+      <HeroWithPromo locale={locale} />
 
       {/* Header & Sticky Nav Bar con Mega-Menu integrado */}
       <StickyNav siteConfig={siteConfig} />
