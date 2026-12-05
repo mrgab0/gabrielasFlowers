@@ -33,8 +33,8 @@ export const PromoLightboxModal: React.FC<PromoLightboxModalProps> = ({
   ctaLabel,
   ctaTargetId = "catalogo",
   locale = "es",
-  couponCode = "GABRIELA15",
-  discountPercent = 15,
+  couponCode = "GABRIELA3",
+  discountPercent = 3,
 }) => {
   const [copied, setCopied] = useState(false);
   const [showTooltip, setShowTooltip] = useState(false);

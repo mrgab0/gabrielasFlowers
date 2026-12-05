@@ -11,36 +11,36 @@ const PROMO_THEMES = [
     imageUrl: "https://ik.imagekit.io/du7tc3jqd/products/1__28__3ppRHa0AY.jpg?tr=w-800,q-85,f-auto",
     badgeEs: "HOLIDAY SEASON",
     badgeEn: "HOLIDAY SEASON",
-    titleEs: "Colección Holiday • 15% OFF",
-    titleEn: "Holiday Collection • 15% OFF",
+    titleEs: "Colección Holiday • 3% OFF",
+    titleEn: "Holiday Collection • 3% OFF",
     headlineEs: "Regala Flores Especiales Esta Temporada ♡",
     headlineEn: "Holiday Floral Gifting Edition ♡",
-    subtitleEs: "Aprovecha 15% de descuento en arreglos seleccionados de Gabriela's Flowers.",
-    subtitleEn: "Enjoy 15% off selected floral arrangements from Gabriela's Flowers.",
+    subtitleEs: "Aprovecha 3% de descuento en arreglos seleccionados de Gabriela's Flowers.",
+    subtitleEn: "Enjoy 3% off selected floral arrangements from Gabriela's Flowers.",
   },
   {
     id: "winter",
     imageUrl: "https://ik.imagekit.io/du7tc3jqd/products/Screenshot_231_SYV2USxJu.png?tr=w-800,q-85,f-auto",
     badgeEs: "WINTER EDITION",
     badgeEn: "WINTER EDITION",
-    titleEs: "Edición Invierno • 15% OFF",
-    titleEn: "Winter Edition • 15% OFF",
+    titleEs: "Edición Invierno • 3% OFF",
+    titleEn: "Winter Edition • 3% OFF",
     headlineEs: "Colección de Invierno ♡",
     headlineEn: "Winter Collection ♡",
-    subtitleEs: "Diseños florales de temporada con 15% OFF usando el cupón hoy.",
-    subtitleEn: "Seasonal floral designs with 15% OFF using your code today.",
+    subtitleEs: "Diseños florales de temporada con 3% OFF usando el cupón hoy.",
+    subtitleEn: "Seasonal floral designs with 3% OFF using your code today.",
   },
   {
     id: "vip",
     imageUrl: "https://ik.imagekit.io/du7tc3jqd/products/1__28__3ppRHa0AY.jpg?tr=w-800,q-85,f-auto",
     badgeEs: "BIENVENIDA VIP",
     badgeEn: "VIP WELCOME GIFT",
-    titleEs: "Beneficio VIP • 15% OFF",
-    titleEn: "VIP Benefit • 15% OFF",
+    titleEs: "Beneficio VIP • 3% OFF",
+    titleEn: "VIP Benefit • 3% OFF",
     headlineEs: "Un Regalo de Bienvenida Para Ti ♡",
     headlineEn: "A Welcome Gift For You ♡",
-    subtitleEs: "Disfruta 15% de descuento en tu arreglo floral de hoy.",
-    subtitleEn: "Enjoy 15% off your floral order today.",
+    subtitleEs: "Disfruta 3% de descuento en tu arreglo floral de hoy.",
+    subtitleEn: "Enjoy 3% off your floral order today.",
   },
 ];
 
@@ -80,8 +80,8 @@ export function HeroWithPromo({ locale = "es" }: { locale?: string }) {
       ctaLabel={isSpanish ? "VER CATÁLOGO & USAR CUPÓN" : "SHOP NOW & USE COUPON"}
       ctaTargetId="catalogo"
       locale={locale}
-      couponCode="GABRIELA15"
-      discountPercent={15}
+      couponCode="GABRIELA3"
+      discountPercent={3}
     />
   );
 }
